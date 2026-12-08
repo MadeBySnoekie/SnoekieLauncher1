@@ -1,0 +1,14 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.snoekie.launcher'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.snoekie.launcher'
+        minSdk 23
+        targetSdk 35
+        versionCode 22
+        versionName '2.2'
+    }
+}
