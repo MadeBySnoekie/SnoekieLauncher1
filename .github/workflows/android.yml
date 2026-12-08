@@ -1,26 +1,70 @@
-name: Android CI
-
+name: Build debug APK
 on:
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
-
+  workflow_dispatch:
 jobs:
   build:
-
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
-    - name: set up JDK 11
-      uses: actions/setup-java@v4
-      with:
-        java-version: '11'
-        distribution: 'temurin'
-        cache: gradle
-
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
-    - name: Build with Gradle
-      run: ./gradlew build
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Arrange project folders
+        run: |
+          set -e
+          P=build_proj
+          mkdir -p $P/app/src/main/java/com/snoekie/launcher
+          mkdir -p $P/app/src/main/res/drawable $P/app/src/main/res/mipmap-anydpi
+          cp MainActivity.java $P/app/src/main/java/com/snoekie/launcher/
+          cp AndroidManifest.xml $P/app/src/main/
+          cp ic_launcher.xml $P/app/src/main/res/mipmap-anydpi/
+          cp ic_launcher_bg.xml ic_launcher_fg.xml $P/app/src/main/res/drawable/
+          cat > $P/settings.gradle <<'EOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "SnoekieLauncher"
+          include(":app")
+          EOF
+          cat > $P/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+          cat > $P/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          EOF
+          cat > $P/app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.snoekie.launcher'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'com.snoekie.launcher'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 22
+                  versionName '2.2'
+              }
+          }
+          EOF
+      - name: Build debug APK
+        working-directory: build_proj
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SnoekieLauncher-v2-debug
+          path: build_proj/app/build/outputs/apk/debug/app-debug.apk
